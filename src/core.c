@@ -1025,7 +1025,8 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
     addLibPaths(my_context);
     if(box64_wine) {
         // check if it's proton, with it's custom gstreamer build, to disable gtk3 loading
-        char* tmp_ = ResolveFile(prog_, &my_context->box64_path);
+        // not prog_: Proton 11 runs lib/wine/i386-unix/wine64, which is not in PATH
+        char* tmp_ = ResolveFile(prog, &my_context->box64_path);
         if(tmp_) {
             char tmp[strlen(tmp_)+100];
             strcpy(tmp, tmp_);
@@ -1034,16 +1035,16 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
             if(pp) {
                 *pp = '\0'; // remove the wine binary call
                 strcat(tmp, "/../lib64/gstreamer-1.0");
-                // check if it exist
-                if(FileExist(tmp, 0)) {
-                    box64_custom_gstreamer = box_strdup(tmp);
-                } else {
+                if(!FileExist(tmp, 0)) {
                     *pp = '\0';
                     strcat(tmp, "/../lib/x86_64-linux-gnu/gstreamer-1.0");
-                    if(FileExist(tmp, 0)) {
-                    box64_custom_gstreamer = box_strdup(tmp);
-                    }
                 }
+                if(!FileExist(tmp, 0)) {
+                    *pp = '\0';
+                    strcat(tmp, "/../../x86_64-linux-gnu/gstreamer-1.0");
+                }
+                if(FileExist(tmp, 0))
+                    box64_custom_gstreamer = box_strdup(tmp);
             }
         }
     }

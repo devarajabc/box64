@@ -240,10 +240,25 @@ int AllocLoadElfMemory(box64context_t* context, elfheader_t* head, int mainbin)
 
     head->multiblock_n = 0; // count PHEntrie with LOAD
     uintptr_t max_align = head->align-1;
-    for (size_t i=0; i<head->numPHEntries; ++i)
-        if(head->PHEntries._64[i].p_type == PT_LOAD && head->PHEntries._64[i].p_flags) {
-            ++head->multiblock_n;
+    // a PT_LOAD can only be file-mapped (shared page cache) if address and p_offset are congruent modulo the host page
+    // lld only keeps them congruent modulo 4K, so on 16K/64K hosts shift the base to suit the largest read-only segment
+    uintptr_t bias = 0;
+    uintptr_t load_align = X86_PAGE_SIZE;
+    size_t largest = 0;
+    for (size_t i=0; i<head->numPHEntries; ++i) {
+        Elf64_Phdr* e = &head->PHEntries._64[i];
+        if(e->p_type != PT_LOAD || !e->p_flags)
+            continue;
+        ++head->multiblock_n;
+        if(e->p_align > load_align)
+            load_align = e->p_align;
+        if(!(e->p_flags & PF_W) && e->p_filesz == e->p_memsz && e->p_filesz > largest) {
+            largest = e->p_filesz;
+            bias = (e->p_offset - e->p_vaddr) & (box64_pagesize - 1);
         }
+    }
+    if(head->vaddr || (bias & (load_align - 1)))
+        bias = 0;   // not relocatable, or the shift would break p_align
 
     lockMmapMutex();
     if(!head->vaddr && BOX64ENV(load_addr)) {
@@ -293,6 +308,9 @@ int AllocLoadElfMemory(box64context_t* context, elfheader_t* head, int mainbin)
         }
         offs = (uintptr_t)image-head->vaddr;
     }
+    // raw has head->align (>= host page) of slack, enough for a sub-host-page bias
+    image = (void*)((uintptr_t)image + bias);
+    offs += bias;
     printf_dump(log_level, "Pre-allocated 0x%zx byte at %p for %s\n", head->memsz, image, head->name);
     head->delta = offs;
     printf_dump(log_level, "Delta of %p (vaddr=%p) for Elf \"%s\"\n", (void*)offs, (void*)head->vaddr, head->name);
@@ -319,7 +337,7 @@ int AllocLoadElfMemory(box64context_t* context, elfheader_t* head, int mainbin)
             head->multiblocks[n].align = e->p_align;
             // HACK: Mark all the code pages writable in unittest mode because some tests mix code and (writable) data...
             uint8_t prot = ((e->p_flags & PF_R)?PROT_READ:0)|(((e->p_flags & PF_W) || box64_unittest_mode)?PROT_WRITE:0)|((e->p_flags & PF_X)?PROT_EXEC:0);
-            head->multiblocks[n].asize = (e->p_memsz + (e->p_vaddr & (box64_pagesize - 1)) + (box64_pagesize - 1)) & ~(box64_pagesize - 1);
+            head->multiblocks[n].asize = ALIGN(e->p_memsz + (head->multiblocks[n].paddr & (box64_pagesize - 1)));
             int try_mmap = 1;
             if(e->p_vaddr&(box64_pagesize - 1))
                 try_mmap = 0;

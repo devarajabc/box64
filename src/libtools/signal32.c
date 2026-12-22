@@ -461,6 +461,7 @@ int unlockMutex();
 #define is_dyndump_locked (1<<8)
 int my_sigactionhandler_oldcode_32(x64emu_t* emu, int32_t sig, int simple, siginfo_t* info, void * ucntx, int* old_code, void* cur_db)
 {
+    unblock_box64_signals_thread(); // same as my_sigactionhandler_oldcode_64
     #if defined(DYNAREC) && defined(ARM64) && !defined(BOX64EC)
     if (cur_db && ucntx) arm64_restore_signal_rounding(ucntx);
     #endif
@@ -1036,7 +1037,7 @@ EXPORT int my32_setcontext(x64emu_t* emu, void* ucp)
     // set FloatPoint status
     fpu_loadenv(emu, from_ptrv(u->uc_mcontext.fpregs), 1);
     // set signal mask
-    sigprocmask(SIG_SETMASK, (sigset_t*)&u->uc_sigmask, NULL);
+    my_sigprocmask(emu, SIG_SETMASK, (sigset_t*)&u->uc_sigmask, NULL);
 
     errno = 0;
     return R_EAX;

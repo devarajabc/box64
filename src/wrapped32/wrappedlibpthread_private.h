@@ -159,7 +159,7 @@ GO(pthread_setschedparam, iEhip)
 GO(pthread_setschedprio, iEhi)
 GO(__pthread_setspecific, iEup)
 GO(pthread_setspecific, iEup)
-GO(pthread_sigmask, iEipp)
+GO2(pthread_sigmask, iEEipp, my_pthread_sigmask) //%%
 GO(pthread_spin_destroy, iEp)
 GO(pthread_spin_init, iEpi)
 GO(pthread_spin_lock, iEp)

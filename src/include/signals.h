@@ -81,6 +81,7 @@ int my_syscall_rt_sigprocmask(x64emu_t* emu, int how, const void* set, void* old
 int my_sigprocmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset);
 int my_pthread_sigmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset);
 void unblock_box64_signals(sigset_t* set);
+void unblock_box64_signals_thread(void);
 #define BOX64_SIGNALS_KMASK ((1UL<<(SIGSEGV-1)) | (1UL<<(SIGBUS-1)) | (1UL<<(SIGILL-1)))
 
 void enter_critical_section();

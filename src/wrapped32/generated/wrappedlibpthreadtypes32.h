@@ -25,6 +25,7 @@ typedef int32_t (*iEhi_t)(uintptr_t, int32_t);
 typedef int32_t (*iEhp_t)(uintptr_t, void*);
 typedef int32_t (*iEprLL__t)(void*, struct_LL_t*);
 typedef void (*vEppp_t)(void*, void*, void*);
+typedef int32_t (*iEipp_t)(int32_t, void*, void*);
 typedef int32_t (*iEpiu_t)(void*, int32_t, uint32_t);
 typedef int32_t (*iEpup_t)(void*, uint32_t, void*);
 typedef int32_t (*iEppL_t)(void*, void*, uintptr_t);

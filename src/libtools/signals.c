@@ -342,6 +342,7 @@ void leave_critical_section()
 
 int my_sigactionhandler_oldcode_64(x64emu_t* emu, int32_t sig, int simple, siginfo_t* info, void * ucntx, int* old_code, void* cur_db, uintptr_t x64pc)
 {
+    unblock_box64_signals_thread(); // sigsuspend/ppoll/pselect/epoll_pwait masks still apply inside the handler
     #if defined(DYNAREC) && defined(ARM64) && !defined(BOX64EC)
     if (cur_db && ucntx) arm64_restore_signal_rounding(ucntx);
     #endif
@@ -1734,6 +1735,16 @@ void unblock_box64_signals(sigset_t* set)
     sigdelset(set, SIGILL);
 }
 
+void unblock_box64_signals_thread(void)
+{
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, SIGSEGV);
+    sigaddset(&set, SIGBUS);
+    sigaddset(&set, SIGILL);
+    sigprocmask(SIG_UNBLOCK, &set, NULL);
+}
+
 EXPORT int my_sigprocmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset)
 {
     (void)emu;
@@ -1758,7 +1769,7 @@ int my_syscall_rt_sigprocmask(x64emu_t* emu, int how, const void* set, void* old
 {
     (void)emu;
     uint64_t mask;
-    if(set && how!=SIG_UNBLOCK && sigsetsize==sizeof(mask)) {
+    if((how==SIG_BLOCK || how==SIG_SETMASK) && set && sigsetsize==sizeof(mask)) {    // any other how goes to the kernel untouched: abseil probes addresses with how=~0 and expects EFAULT
         memcpy(&mask, set, sizeof(mask));
         mask &= ~BOX64_SIGNALS_KMASK;
         set = &mask;
@@ -2007,6 +2018,7 @@ void init_signal_helper(box64context_t* context)
     action.sa_flags = SA_SIGINFO | SA_RESTART | SA_NODEFER;
     action.sa_sigaction = my_box64signalhandler;
     sigaction(SIGABRT, &action, NULL);
+    unblock_box64_signals_thread(); // a blocked mask is inherited through exec
 
     pthread_once(&sigstack_key_once, sigstack_key_alloc);
 #ifdef USE_SIGNAL_MUTEX

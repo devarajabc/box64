@@ -1626,7 +1626,7 @@ GO(__signbitf, iEf)
 // sigpause // Weak
 // __sigpause
 //GO(sigpending, iEp)
-GOW(sigprocmask, iEipp)
+GOW2(sigprocmask, iEEipp, my_sigprocmask) //%%
 // sigqueue // Weak
 // sigrelse
 // sigreturn    // Weak

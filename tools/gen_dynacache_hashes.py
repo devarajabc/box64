@@ -17,6 +17,17 @@ GROUPS = (
     ("PPC64LE", Path("src/dynarec/ppc64le"), set()),
 )
 
+# outside src/dynarec, but their layouts and constants end up in generated code or in saved blocks
+LAYOUT_FILES = (
+    "src/custommem.c",
+    "src/emu/x64emu_private.h",
+    "src/include/box64context.h",
+    "src/include/custommem.h",
+    "src/include/env.h",
+    "src/include/hostext.h",
+    "src/include/regs.h",
+)
+
 
 def iter_files(base: Path, excluded_dirs: Set[str]) -> List[Path]:
     files: List[Path] = []
@@ -49,6 +60,8 @@ def render_header(root: Path) -> str:
         files = iter_files(base, excluded_dirs)
         if not files:
             raise RuntimeError(f"no files found for {name.lower()} hash in {base}")
+        if name == "COMMON":
+            files += [root / path for path in LAYOUT_FILES]
         values.append((name, hash_files(root, files)))
     hashes = dict(values)
 

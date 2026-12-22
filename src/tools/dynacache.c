@@ -137,6 +137,11 @@ typedef struct DynaCacheHeader_s {
 typedef union dynarec_settings_s {
     struct {
         ENVSUPER()
+        // not settings, but they change generated code or saved blocks too
+        uint64_t rdtsc : 1;
+        uint64_t rdtsc_shift : 5;
+        uint64_t save_mem : 1;
+        uint64_t gdbjit : 1;
     };
     uint64_t    x;
 } dynarec_settings_t;
@@ -190,6 +195,14 @@ uint64_t GetDynSetting(mapping_t* mapping)
 #undef BOOLEAN
 #undef ADDRESS
 #undef STRING
+    settings.rdtsc = box64_rdtsc;
+    settings.rdtsc_shift = box64_rdtsc_shift;
+    #ifdef SAVE_MEM
+    settings.save_mem = 1;
+    #endif
+    #ifdef GDBJIT
+    settings.gdbjit = 1;
+    #endif
     if(box64env.dynarec_test) settings.x ^= UINT64_C(0x9e3779b97f4a7c15);
     return settings.x;
 }
